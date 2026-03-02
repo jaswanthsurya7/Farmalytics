@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>farmlytics-analytics for every farm</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root{
+      --bg:#0f172a; --card:#0c1226; --border:#1f2937; --muted:#9ca3af; --text:#e5e7eb; --danger:#ef4444; --accent:#34d399;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+ 
+    /* Generic cards / layout */
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .btn{background:#0f172a;color:var(--text);border:1px solid #374151;border-radius:12px;padding:12px 16px;cursor:pointer}
+    .btn.primary{border-color:#065f46;background:#0b1a1a}
+    .muted{color:var(--muted)}
+    .err{color:var(--danger);font-size:13px}
+    a.inline{color:#93c5fd;text-decoration:none;border-bottom:1px dashed #334155}
+    .hidden{display:none}
+ 
+    /* Views */
+    .view{display:none;min-height:100vh}
+    .view.active{display:block}
+ 
+    /* Welcome (Get Started) */
+    #welcome{display:flex;align-items:center;justify-content:center;padding:40px}
+    .welcome-inner{max-width:950px;width:100%;display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+    @media (max-width:960px){ .welcome-inner{grid-template-columns:1fr} }
+    .hero{padding:28px}
+    .hero h1{margin:0 0 12px 0;font-size:34px;line-height:1.15}
+    .hero p{margin:0 0 16px 0;color:#cbd5e1}
+    .about{padding:22px}
+    .about h3{margin:0 0 10px 0;font-size:18px;color:#cbd5e1}
+    .about ul{margin:8px 0 0 18px;line-height:1.6}
+    .gs-row{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .badge{border:1px solid #334155;border-radius:999px;padding:6px 10px;font-size:12px;background:#10172a}
+ 
+    /* Crop chooser */
+    #choose{padding:22px}
+    .choose-head{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:0 auto 16px;max-width:1200px}
+    .choose-head h2{margin:0;font-size:22px}
+    .search{flex:1;display:flex;gap:8px;align-items:center}
+    .search input{flex:1;background:#0f172a;color:var(--text);border:1px solid #374151;border-radius:10px;padding:10px 12px}
+    .grid{display:grid;gap:14px;grid-template-columns:repeat(12,1fr);max-width:1200px;margin:0 auto}
+    .span-3{grid-column:span 3}
+    @media(max-width:1200px){.span-3{grid-column:span 4}}
+    @media(max-width:800px){.span-3{grid-column:span 6}}
+    @media(max-width:560px){.span-3{grid-column:span 12}}
+    .crop-card{padding:14px;cursor:pointer;transition:transform .12s ease, border-color .12s ease}
+    .crop-card:hover{transform:translateY(-2px);border-color:#2dd4bf}
+    .crop-name{font-weight:600}
+    .crop-meta{font-size:12px;color:#9ca3af;margin-top:6px}
+ 
+    /* Dashboard header */
+    header.app{padding:16px 20px;border-bottom:1px solid var(--border);background:#0a0f21;position:sticky;top:0;z-index:50}
+    header.app h1{margin:0;font-size:20px}
+    header.app .sub{color:var(--muted);font-size:12px;margin-top:4px}
+    .controls{display:grid;grid-template-columns:1fr 1fr 2fr auto auto;gap:10px;align-items:center;margin-top:10px}
+    select,button,input[type="range"]{background:#0f172a;color:var(--text);border:1px solid #374151;border-radius:10px}
+    select,button{padding:9px 12px}
+    input[type="range"]{height:36px}
+    .chipbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .chip{display:flex;gap:8px;align-items:center;border:1px solid #334155;border-radius:999px;padding:4px 10px;font-size:12px;background:#10172a}
+    .chip button{border:none;background:transparent;color:#94a3b8;cursor:pointer;padding:0 4px}
+    .note{font-size:12px;color:#a3a3a3}
+    main{padding:16px}
+    .grid-app{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}
+    .span-12{grid-column:span 12}
+    .span-6{grid-column:span 6}
+    .span-4{grid-column:span 4}
+    @media(max-width:1200px){.span-6,.span-4{grid-column:span 12}}
+    .title{font-size:13px;color:#cbd5e1;margin:2px 4px 6px}
+    /* overlay */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:80}
+    .modal{width:min(1200px,95vw);height:min(760px,92vh);background:#0a0f21;border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative;padding:8px}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px 2px}
+    .modal-title{font-size:15px;color:#cbd5e1}
+    .close-btn{background:#10172a;border:1px solid #334155;border-radius:8px;color:#e5e7eb;padding:6px 10px;cursor:pointer}
+  </style>
+</head>
+<body>
+ 
+<!-- ============ View 1: Welcome / Get Started ============ -->
+<section id="welcome" class="view active">
+  <div class="welcome-inner">
+    <div class="card hero">
+      <h1>farmlytics-analytics for every farm</h1>
+      <p>Data-driven crop intelligence. Explore yields, climate and inputs across states and years, compare regions, and get ML-powered, practical tips to improve outcomes.</p>
+      <div class="gs-row">
+        <button id="startBtn" class="btn primary">Get Started</button>
+        <span id="loadMsg" class="muted"></span>
+      </div>
+      <div style="margin-top:14px" class="muted">No files to upload—dataset is served from the backend. You can switch crops later anytime.</div>
+    </div>
+ 
+    <div class="card about">
+      <h3>About this project</h3>
+      <p class="muted">Goal: make agronomic decisions clear and actionable.</p>
+      <ul>
+        <li>One-page, Power-BI-style dashboard with cross-filtering visuals.</li>
+        <li>ML insights per crop: clean forecasts, top drivers, and concrete tips.</li>
+        <li>Fast, shareable, single-page app served by a lightweight Node backend.</li>
+      </ul>
+      <div style="margin-top:12px">
+        <span class="badge">Cross-filter</span>
+        <span class="badge">State/Year slicers</span>
+        <span class="badge">Actionable ML tips</span>
+      </div>
+    </div>
+  </div>
+</section>
+ 
+<!-- ============ View 2: Crop Chooser ============ -->
+<section id="choose" class="view">
+  <div class="choose-head">
+    <h2>Choose a Crop</h2>
+    <div class="search">
+      <input type="text" id="searchCrop" placeholder="Search crops…" />
+      <button id="backHome" class="btn">Back</button>
+    </div>
+    <div id="chooseStatus" class="note"></div>
+  </div>
+  <div id="cropGrid" class="grid"></div>
+</section>
+ 
+<!-- ============ View 3: Dashboard ============ -->
+<section id="app" class="view">
+  <header class="app">
+    <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div>
+        <h1>FARMALYTICS – Power BI–style Dashboard</h1>
+        <div class="sub">Click any visual to cross-filter. Double-click a tile to enlarge.</div>
+      </div>
+      <div>
+        <button id="changeCrop" class="btn">Change Crop</button>
+      </div>
+    </div>
+ 
+    <div class="controls">
+      <div>
+        <label style="font-size:12px;color:#9ca3af">Crop</label>
+        <select id="crop"></select>
+      </div>
+ 
+      <div>
+        <label style="font-size:12px;color:#9ca3af">Years</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="range" id="yearMin" min="2000" max="2035" value="2000" />
+          <input type="range" id="yearMax" min="2000" max="2035" value="2035" />
+          <span id="yearLbl" class="note"></span>
+        </div>
+      </div>
+ 
+      <div>
+        <label style="font-size:12px;color:#9ca3af">States</label>
+        <select id="stateMulti" multiple size="2" style="width:100%"></select>
+      </div>
+ 
+      <button id="resetAll" class="btn">Reset Filters</button>
+      <div id="status" class="note" style="text-align:right"></div>
+    </div>
+ 
+    <div class="chipbar" id="chips"></div>
+    <div id="error" class="err"></div>
+  </header>
+ 
+  <main>
+    <div class="grid-app">
+      <section class="span-12 card" style="cursor:auto">
+        <div class="title">Summary</div>
+        <div id="summary" class="note">Loading…</div>
+      </section>
+ 
+      <section class="span-4 card" data-k="bar"><div class="title">Avg Yield by State</div><div id="bar" style="height:260px"></div></section>
+      <section class="span-4 card" data-k="line"><div class="title">Yield Trend by Year</div><div id="line" style="height:260px"></div></section>
+      <section class="span-4 card" data-k="pie"><div class="title">Yield Share by State</div><div id="pie" style="height:260px"></div></section>
+      <section class="span-4 card" data-k="scatter"><div class="title">Rainfall vs Yield</div><div id="scatter" style="height:260px"></div></section>
+      <section class="span-4 card" data-k="map"><div class="title">State Bubbles by Avg Yield</div><div id="map" style="height:260px"></div></section>
+      <section class="span-4 card" data-k="box"><div class="title">Yield Distribution by State</div><div id="box" style="height:260px"></div></section>
+ 
+      <section class="span-12 card" style="cursor:auto">
+        <div class="title">AI Insights</div>
+        <div id="insStatus" class="note">Loading…</div>
+        <div id="insErr" class="err"></div>
+        <div id="insSummary" style="margin:8px 0 6px;"></div>
+        <div id="impChart" style="height:340px"></div>
+        <div id="tips" style="margin-top:10px;"></div>
+      </section>
+    </div>
+  </main>
+</section>
+ 
+<!-- Overlay enlarge -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Chart</div>
+      <button class="close-btn" id="closeModal">Close</button>
+    </div>
+    <div id="modalPlot" style="height: calc(100% - 44px);"></div>
+  </div>
+</div>
+ 
+<script>
+/* ==================== NAV / VIEW HELPERS ==================== */
+const show=(id)=>{ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.getElementById(id).classList.add('active'); };
+ 
+// Get Started → go to chooser immediately, load dataset in background
+document.getElementById('startBtn').onclick = async () => {
+  show('choose');
+  document.getElementById('chooseStatus').textContent = 'Loading dataset…';
+  document.getElementById('cropGrid').innerHTML = '';
+  try{
+    if (RAW.length === 0) { await loadDataset(); }
+    buildCropGrid();
+    const cropCount = new Set(RAW.map(d => d.crop_name)).size;
+    document.getElementById('chooseStatus').textContent = `Loaded ${RAW.length} rows · ${cropCount} crops`;
+  }catch(e){
+    document.getElementById('chooseStatus').textContent = 'Failed to load dataset. Check backend.';
+  }
+};
+ 
+document.getElementById('backHome').onclick = () => show('welcome');
+document.getElementById('changeCrop').onclick = () => { show('choose'); renderChooseStatus(); };
+ 
+/* ==================== DATA / NORMALIZATION ==================== */
+const $=s=>document.querySelector(s); const $$=s=>Array.from(document.querySelectorAll(s));
+const setStatus=m=>$('#status').textContent=m||''; const setError=m=>$('#error').textContent=m||'';
+const mean=(a,f)=>{const v=a.map(f).filter(Number.isFinite);return v.length?v.reduce((x,y)=>x+y,0)/v.length:0;}
+const groupBy=(arr,keyFn)=>arr.reduce((acc,d)=>{const k=keyFn(d);(acc[k]=acc[k]||[]).push(d);return acc;},{})
+ 
+const colorways={
+  bar:["#34d399","#10b981","#047857","#5eead4","#22d3ee"],
+  line:["#f59e0b","#fbbf24","#fde68a","#f97316","#fb923c"],
+  pie:["#60a5fa","#93c5fd","#bfdbfe","#2563eb","#1d4ed8"],
+  scatter:["#a78bfa","#8b5cf6","#c4b5fd","#6d28d9","#7c3aed"],
+  map:["#f472b6","#ec4899","#f9a8d4","#db2777","#be185d"],
+  box:["#22c55e","#4ade80","#86efac","#16a34a","#15803d"]
+};
+const STATE_COORDS={"Tamil Nadu":{lat:11.1271,lon:78.6569},"Karnataka":{lat:15.3173,lon:75.7139},"Kerala":{lat:10.8505,lon:76.2711},"Andhra Pradesh":{lat:15.9129,lon:79.7400},"Telangana":{lat:18.1124,lon:79.0193},"Maharashtra":{lat:19.7515,lon:75.7139},"Gujarat":{lat:22.2587,lon:71.1924},"Punjab":{lat:31.1471,lon:75.3412},"Haryana":{lat:29.0588,lon:76.0856},"Uttar Pradesh":{lat:26.8467,lon:80.9462},"West Bengal":{lat:22.9868,lon:87.8550},"Assam":{lat:26.2006,lon:92.9376}};
+ 
+let RAW=[]; // normalized dataset
+ 
+const nk=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+function makeKeyFinder(row){const map={};Object.keys(row).forEach(k=>map[nk(k)]=k);return(...c)=>{for(const cand of c){const hit=map[nk(cand)];if(hit!==undefined)return hit;}return undefined;};}
+function inferFromDummies(row,prefix){const pref=nk(prefix);const keys=Object.keys(row).filter(k=>nk(k).startsWith(pref));let best=null,score=-1;for(const k of keys){const v=row[k];const on=v===1||v===true||v==="1"||v==="true";const sc=on?1e9:(Number.isFinite(+v)?+v:(String(v).length?0.1:-1));if(sc>score){score=sc;best=k;}}return best?best.replace(new RegExp(`^${prefix}[:_\\-\\s]*`,'i'),'').replace(/[_\\-\\.]+/g,' ').trim():"";}
+const num=x=>{const v=+x;return Number.isFinite(v)?v:NaN;}
+ 
+function normalizeRows(rows){
+  if(!rows||!rows.length) return [];
+  const find=makeKeyFinder(rows[0]);
+  const K={year:find('year','yr'),district:find('district','dist'),region:find('region','state'),crop:find('crop_name','crop'),rain:find('rainfall_mm','rainfall'),temp:find('temperature_c','temperature'),ph:find('soil_ph','ph'),n:find('soil_nitrogen_index'),p:find('soil_phosphorus_index'),k:find('soil_potassium_index'),sqi:find('soil_quality_index','sqi'),fert:find('fertilizer_kg_per_hectare','fertilizer (kg/ha)','fertilizer'),irrig:find('irrigated'),irrL:find('irrigation_l_per_hectare'),ykg:find('yield_kg_per_hectare','yield (kg/ha)','yield_per_hectare_kg'),rxf:find('rainfall_x_fertilizer')};
+  const hasCropDummies=Object.keys(rows[0]).some(k=>nk(k).startsWith('crop'));
+  const hasRegionDummies=Object.keys(rows[0]).some(k=>nk(k).startsWith('region'));
+  return rows.map(r=>{
+    let crop=(K.crop?String(r[K.crop]??'').trim():''); let region=(K.region?String(r[K.region]??'').trim():'');
+    if(!crop&&hasCropDummies) crop=inferFromDummies(r,'crop');
+    if(!region&&hasRegionDummies) region=inferFromDummies(r,'region');
+    const y=num(K.ykg?r[K.ykg]:undefined);
+    return {year:+r[K.year],region,district:String(K.district?r[K.district]:'').trim(),crop_name:crop,rainfall_mm:num(K.rain?r[K.rain]:undefined),temperature_c:num(K.temp?r[K.temp]:undefined),soil_ph:num(K.ph?r[K.ph]:undefined),soil_nitrogen_index:num(K.n?r[K.n]:undefined),soil_phosphorus_index:num(K.p?r[K.p]:undefined),soil_potassium_index:num(K.k?r[K.k]:undefined),soil_quality_index:num(K.sqi?r[K.sqi]:undefined),fertilizer_kg_per_hectare:num(K.fert?r[K.fert]:undefined),irrigated:String(K.irrig?r[K.irrig]:'').trim(),irrigation_l_per_hectare:num(K.irrL?r[K.irrL]:undefined),yield_kg_per_hectare:Number.isFinite(y)?y:undefined,rainfall_x_fertilizer:num(K.rxf?r[K.rxf]:undefined)};
+  }).filter(d=>d.crop_name&&Number.isFinite(d.yield_kg_per_hectare));
+}
+ 
+async function loadDataset(){
+  const res=await fetch('/api/dataset',{cache:'no-store'});
+  if(!res.ok) throw new Error('dataset fetch failed');
+  const payload=await res.json();
+  RAW=normalizeRows(payload.rows);
+}
+ 
+/* ==================== CROP CHOOSER ==================== */
+function buildCropGrid(){
+  const container = document.getElementById('cropGrid');
+  container.innerHTML = '';
+  const crops=[...new Set(RAW.map(d=>d.crop_name))].sort();
+  const years=RAW.map(d=>d.year).filter(Number.isFinite), minY=Math.min(...years), maxY=Math.max(...years);
+ 
+  crops.forEach(c=>{
+    const rows=RAW.filter(d=>d.crop_name===c);
+    const distinctStates=new Set(rows.map(r=>r.region).filter(Boolean)).size;
+    const avgYield=mean(rows,r=>r.yield_kg_per_hectare);
+    const el=document.createElement('div'); el.className='card crop-card span-3';
+    el.innerHTML=`<div class="crop-name">${c}</div>
+      <div class="crop-meta">Rows: ${rows.length} · States: ${distinctStates}</div>
+      <div class="crop-meta">Avg yield: ${avgYield.toFixed(0)} kg/ha</div>
+      <div class="crop-meta">Years: ${minY}–${maxY}</div>`;
+    el.onclick=()=>selectCrop(c);
+    container.appendChild(el);
+  });
+ 
+  document.getElementById('searchCrop').oninput = (e)=>{
+    const q=e.target.value.toLowerCase();
+    Array.from(container.children).forEach(card=>{
+      card.style.display = card.textContent.toLowerCase().includes(q)?'block':'none';
+    });
+  };
+ 
+  renderChooseStatus();
+}
+function renderChooseStatus(){
+  const count=[...new Set(RAW.map(d=>d.crop_name))].length;
+  document.getElementById('chooseStatus').textContent=`Loaded ${RAW.length} rows · ${count} crops`;
+}
+ 
+/* ==================== DASHBOARD STATE & RENDER ==================== */
+const filters={crop:null, years:[-Infinity,Infinity], states:new Set(), click:{state:null,year:null}};
+ 
+function selectCrop(crop){
+  filters.crop=crop; filters.years=[-Infinity,Infinity]; filters.states=new Set(); filters.click={state:null,year:null};
+  setupSlicers(); // populates dropdowns
+  show('app');    // navigate to app
+}
+ 
+function setupSlicers(){
+  const crops=[...new Set(RAW.map(d=>d.crop_name))].sort();
+  const years=RAW.map(d=>d.year).filter(Number.isFinite);
+  const minY=Math.min(...years), maxY=Math.max(...years);
+ 
+  const sel=$('#crop'); sel.innerHTML=crops.map(c=>`<option>${c}</option>`).join(''); sel.value=filters.crop;
+  $('#yearMin').min=minY; $('#yearMin').max=maxY; $('#yearMin').value=minY;
+  $('#yearMax').min=minY; $('#yearMax').max=maxY; $('#yearMax').value=maxY;
+  filters.years=[minY,maxY]; $('#yearLbl').textContent=`${minY} – ${maxY}`;
+ 
+  const states=[...new Set(RAW.map(d=>d.region).filter(Boolean))].sort();
+  const sm=$('#stateMulti'); sm.innerHTML=states.map(s=>`<option>${s}</option>`).join('');
+  sm.selectedIndex=-1;
+ 
+  sel.onchange=()=>{filters.crop=sel.value; filters.click={state:null,year:null}; renderAll();}
+  $('#yearMin').oninput=$('#yearMax').oninput=()=>{
+    let a=+$('#yearMin').value, b=+$('#yearMax').value; if(a>b)[a,b]=[b,a];
+    filters.years=[a,b]; $('#yearLbl').textContent=`${a} – ${b}`; renderAll();
+  };
+  sm.onchange=()=>{ filters.states=new Set(Array.from(sm.selectedOptions).map(o=>o.value)); renderAll(); }
+  $('#resetAll').onclick=()=>{
+    filters.click={state:null,year:null}; filters.states=new Set(); sm.selectedIndex=-1;
+    $('#yearMin').value=minY; $('#yearMax').value=maxY; filters.years=[minY,maxY]; $('#yearLbl').textContent=`${minY} – ${maxY}`;
+    renderAll();
+  };
+ 
+  // enlarge handlers
+  $$('.card[data-k]').forEach(card=>{
+    card.ondblclick=()=>openLarge(card.getAttribute('data-k'), filteredRows(), filters.crop);
+  });
+  $('#closeModal').onclick=()=>{$('#overlay').style.display='none'; Plotly.purge('modalPlot');};
+  $('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay'){ $('#overlay').style.display='none'; Plotly.purge('modalPlot'); }});
+ 
+  renderAll();
+}
+ 
+/* Filtering + chips */
+function filteredRows(){
+  return RAW.filter(d=>{
+    if(d.crop_name!==filters.crop) return false;
+    if(!(d.year>=filters.years[0] && d.year<=filters.years[1])) return false;
+    if(filters.states.size>0 && !filters.states.has(d.region)) return false;
+    if(filters.click.state && d.region!==filters.click.state) return false;
+    if(Number.isFinite(filters.click.year) && d.year!==filters.click.year) return false;
+    return true;
+  });
+}
+function renderChips(){
+  const chips=[];
+  if(filters.click.state) chips.push({k:'State',v:filters.click.state,t:'state'});
+  if(Number.isFinite(filters.click.year)) chips.push({k:'Year',v:String(filters.click.year),t:'year'});
+  if(filters.states.size>0) chips.push({k:'States',v:[...filters.states].join(', '),t:'states'});
+  const [a,b]=filters.years; chips.push({k:'Years',v:`${a} – ${b}`,t:'years'});
+ 
+  $('#chips').innerHTML=chips.map(x=>`<span class="chip">${x.k}: ${x.v} <button data-t="${x.t}">✕</button></span>`).join('');
+  $$('#chips button').forEach(btn=>btn.onclick=()=>{
+    const t=btn.getAttribute('data-t');
+    if(t==='state') filters.click.state=null;
+    if(t==='year') filters.click.year=null;
+    if(t==='states'){ filters.states=new Set(); $('#stateMulti').selectedIndex=-1; }
+    if(t==='years'){ const min=+$('#yearMin').min, max=+$('#yearMax').max; $('#yearMin').value=min; $('#yearMax').value=max; filters.years=[min,max]; $('#yearLbl').textContent=`${min} – ${max}`; }
+    renderAll();
+  });
+}
+ 
+/* Tile renderers */
+const baseTile=(cw)=>({margin:{t:4,r:6,l:6,b:4},paper_bgcolor:'#0c1226',plot_bgcolor:'#0c1226',showlegend:false,colorway:cw,xaxis:{visible:false},yaxis:{visible:false}});
+function renderBar(f){
+  const g=groupBy(f,d=>d.region||'Unknown'); const states=Object.keys(g); const y=states.map(s=>mean(g[s],d=>d.yield_kg_per_hectare));
+  Plotly.newPlot('bar',[{x:states,y,type:'bar'}],baseTile(colorways.bar),{displayModeBar:false,responsive:true});
+  document.getElementById('bar').on('plotly_click',ev=>{ const s=ev.points?.[0]?.x; filters.click.state = (filters.click.state===s? null:s); renderAll(); });
+}
+function renderLine(f){
+  const g=groupBy(f,d=>d.year); const xs=Object.keys(g).map(Number).sort((a,b)=>a-b); const ys=xs.map(y=>mean(g[y],d=>d.yield_kg_per_hectare));
+  Plotly.newPlot('line',[{x:xs,y:ys,mode:'lines+markers',line:{shape:'spline'}}],baseTile(colorways.line),{displayModeBar:false,responsive:true});
+  document.getElementById('line').on('plotly_click',ev=>{ const yr=ev.points?.[0]?.x; filters.click.year=(filters.click.year===yr?null:yr); renderAll(); });
+}
+function renderPie(f){
+  const g=groupBy(f,d=>d.region||'Unknown'); const labels=Object.keys(g); const values=labels.map(s=>Math.max(0.1,mean(g[s],d=>d.yield_kg_per_hectare)));
+  Plotly.newPlot('pie',[{labels,values,type:'pie',hole:0.45}],{margin:{t:6,b:6,l:6,r:6},paper_bgcolor:'#0c1226',plot_bgcolor:'#0c1226'},{displayModeBar:false,responsive:true});
+  document.getElementById('pie').on('plotly_click',ev=>{ const s=ev.points?.[0]?.label; filters.click.state=(filters.click.state===s?null:s); renderAll(); });
+}
+function renderScatter(f){
+  const s=f.length>1500?f.filter((_,i)=>i%Math.floor(f.length/1500)===0):f;
+  Plotly.newPlot('scatter',[{x:s.map(d=>d.rainfall_mm),y:s.map(d=>d.yield_kg_per_hectare),mode:'markers',type:'scatter',marker:{size:6}}],baseTile(colorways.scatter),{displayModeBar:false,responsive:true});
+}
+function renderMap(f){
+  const g=groupBy(f,d=>d.region||'Unknown'); const states=Object.keys(g); const avg=states.map(s=>mean(g[s],d=>d.yield_kg_per_hectare));
+  const lats=states.map(s=>STATE_COORDS[s]?.lat??22.5), lons=states.map(s=>STATE_COORDS[s]?.lon??78.5);
+  Plotly.newPlot('map',[{type:'scattergeo',mode:'markers',lat:lats,lon:lons,text:states,marker:{size:avg.map(v=>Math.max(6,Math.min(30,v/420)))}}],{margin:{t:0,r:0,l:0,b:0},geo:{scope:'asia',lataxis:{range:[6,36]},lonaxis:{range:[68,98]},showcountries:false,showland:false},paper_bgcolor:'#0c1226',plot_bgcolor:'#0c1226'},{displayModeBar:false,responsive:true});
+  document.getElementById('map').on('plotly_click',ev=>{ const i=ev.points?.[0]?.pointIndex; const s=states[i]; filters.click.state=(filters.click.state===s?null:s); renderAll(); });
+}
+function renderBox(f){
+  const g=groupBy(f,d=>d.region||'Unknown'); const traces=Object.entries(g).map(([state,arr])=>({y:arr.map(d=>d.yield_kg_per_hectare),type:'box',name:state,boxmean:true}));
+  const lay=baseTile(colorways.box); lay.showlegend=false;
+  Plotly.newPlot('box',traces,lay,{displayModeBar:false,responsive:true});
+  document.getElementById('box').on('plotly_click',ev=>{ const s=ev.points?.[0]?.data?.name; filters.click.state=(filters.click.state===s?null:s); renderAll(); });
+}
+ 
+/* Enlarge in overlay */
+function openLarge(kind,f,crop){
+  const modal=$('#overlay'); modal.style.display='flex';
+  $('#modalTitle').textContent = ({
+    bar:'Average Yield by State', line:'Yield Trend by Year', pie:'Yield Share by State',
+    scatter:'Rainfall vs Yield', map:'State Bubbles by Avg Yield', box:'Yield Distribution by State'
+  })[kind] + ` – ${crop}`;
+  const inside=(txt)=>[{text:txt,x:0.02,y:0.98,xref:'paper',yref:'paper',showarrow:false,font:{size:14,color:'#e5e7eb'}}];
+  const base={margin:{t:4,r:8,l:8,b:8},paper_bgcolor:'#0a0f21',plot_bgcolor:'#0a0f21',legend:{x:0.02,y:0.88,bgcolor:'rgba(0,0,0,0)',font:{color:'#e5e7eb',size:11}},xaxis:{title:{text:''},tickfont:{color:'#9ca3af'},gridcolor:'#1f2937'},yaxis:{title:{text:''},tickfont:{color:'#9ca3af'},gridcolor:'#1f2937'}};
+  const el='modalPlot'; Plotly.purge(el);
+ 
+  if(kind==='bar'){ const g=groupBy(f,d=>d.region||'Unknown'); const xs=Object.keys(g); const ys=xs.map(s=>mean(g[s],d=>d.yield_kg_per_hectare));
+    Plotly.newPlot(el,[{x:xs,y:ys,type:'bar',name:'Avg'}],{...base,colorway:colorways.bar,annotations:inside('Average Yield by State'),xaxis:{...base.xaxis,title:{text:'State'}},yaxis:{...base.yaxis,title:{text:'Avg Yield (kg/ha)'}}},{displayModeBar:true,responsive:true});}
+  if(kind==='line'){ const g=groupBy(f,d=>d.year); const xs=Object.keys(g).map(Number).sort((a,b)=>a-b); const ys=xs.map(y=>mean(g[y],d=>d.yield_kg_per_hectare));
+    Plotly.newPlot(el,[{x:xs,y:ys,mode:'lines+markers',line:{shape:'spline'},name:'Trend'}],{...base,colorway:colorways.line,annotations:inside('Yield Trend by Year'),xaxis:{...base.xaxis,title:{text:'Year'}},yaxis:{...base.yaxis,title:{text:'Avg Yield (kg/ha)'}}},{displayModeBar:true,responsive:true});}
+  if(kind==='pie'){ const g=groupBy(f,d=>d.region||'Unknown'); const labels=Object.keys(g); const values=labels.map(s=>Math.max(0.1,mean(g[s],d=>d.yield_kg_per_hectare)));
+    Plotly.newPlot(el,[{labels,values,type:'pie',hole:0.35,name:'Share'}],{...base,annotations:inside('Yield Share by State')},{displayModeBar:true,responsive:true});}
+  if(kind==='scatter'){ const s=f.length>2000?f.filter((_,i)=>i%Math.floor(f.length/2000)===0):f;
+    Plotly.newPlot(el,[{x:s.map(d=>d.rainfall_mm),y:s.map(d=>d.yield_kg_per_hectare),mode:'markers',type:'scatter',marker:{size:s.map(d=>Math.max(6,Math.min(30,(d.fertilizer_kg_per_hectare||0)/10)))},name:'Obs'}],{...base,colorway:colorways.scatter,annotations:inside('Rainfall vs Yield'),xaxis:{...base.xaxis,title:{text:'Rainfall (mm)'}},yaxis:{...base.yaxis,title:{text:'Yield (kg/ha)'}}},{displayModeBar:true,responsive:true});}
+  if(kind==='map'){ const g=groupBy(f,d=>d.region||'Unknown'); const states=Object.keys(g); const avg=states.map(s=>mean(g[s],d=>d.yield_kg_per_hectare)); const lats=states.map(s=>STATE_COORDS[s]?.lat??22.5), lons=states.map(s=>STATE_COORDS[s]?.lon??78.5);
+    Plotly.newPlot(el,[{type:'scattergeo',mode:'markers',lat:lats,lon:lons,text:states.map((s,i)=>`${s}: ${avg[i].toFixed(0)} kg/ha`),marker:{size:avg.map(v=>Math.max(6,Math.min(34,v/380)))},name:'States'}],{margin:{t:0,r:0,l:0,b:0},paper_bgcolor:'#0a0f21',plot_bgcolor:'#0a0f21',annotations:inside('State Bubbles by Avg Yield'),legend:{x:0.02,y:0.9,bgcolor:'rgba(0,0,0,0)'},geo:{scope:'asia',lataxis:{range:[6,36]},lonaxis:{range:[68,98]},showcountries:true,countrycolor:'#334155',showland:true,landcolor:'#0a0f21'}},{displayModeBar:true,responsive:true});}
+  if(kind==='box'){ const g=groupBy(f,d=>d.region||'Unknown'); const traces=Object.entries(g).map(([state,arr])=>({y:arr.map(d=>d.yield_kg_per_hectare),type:'box',name:state,boxmean:true}));
+    Plotly.newPlot(el,traces,{...base,colorway:colorways.box,annotations:inside('Yield Distribution by State'),xaxis:{...base.xaxis,title:{text:'State'},automargin:true},yaxis:{...base.yaxis,title:{text:'Yield (kg/ha)'}}},{displayModeBar:true,responsive:true});}
+}
+ 
+/* Summary + Insights */
+async function loadInsights(crop){
+  $('#insStatus').textContent='Loading…'; $('#insErr').textContent=''; $('#insSummary').textContent=''; Plotly.purge('impChart'); $('#tips').innerHTML='';
+  try{
+    const r=await fetch(`/ml/insights?crop=${encodeURIComponent(crop)}`,{cache:'no-store'});
+    if(!r.ok){ $('#insErr').textContent='ML service not reachable.'; $('#insStatus').textContent=''; return; }
+    const data=await r.json();
+    if(!data.ok){ $('#insErr').textContent=data.message||'No insights.'; $('#insStatus').textContent=''; return; }
+    $('#insSummary').textContent=data.summary||'';
+    const imp=(data.importances||[]).slice(0,10);
+    if(imp.length){ Plotly.newPlot('impChart',[{x:imp.map(d=>d.importance),y:imp.map(d=>d.feature),type:'bar',orientation:'h'}],{margin:{t:10,r:10,l:160,b:40},xaxis:{title:'Permutation importance'}},{displayModeBar:false,responsive:true}); }
+    const tips=data.insights||data.explanations||[];
+    $('#tips').innerHTML = tips.length ? `<h4 style="margin:8px 0">Actionable Insights</h4><ul>${tips.map(t=>`<li><b>${t.title}:</b> ${t.text}</li>`).join('')}</ul>` : '';
+    $('#insStatus').textContent=`Model R²: ${data.r2 ?? '–'}`;
+  }catch(e){ $('#insErr').textContent='Failed to load insights.'; $('#insStatus').textContent=''; }
+}
+function summarize(f){
+  if(!f.length){ $('#summary').textContent='No records after filters.'; return; }
+  const yrs=[...new Set(f.map(d=>d.year))].sort((a,b)=>a-b);
+  const states=[...new Set(f.map(d=>d.region))].filter(Boolean).sort();
+  $('#summary').innerHTML=`Rows: <b>${f.length}</b> · Years: <b>${yrs[0]}–${yrs[yrs.length-1]}</b> · States: <b>${states.length}</b>
+  · Avg Yield: <b>${mean(f,d=>d.yield_kg_per_hectare).toFixed(1)} kg/ha</b> · Avg Rainfall: <b>${Math.round(mean(f,d=>d.rainfall_mm))} mm</b> · Avg Fertilizer: <b>${Math.round(mean(f,d=>d.fertilizer_kg_per_hectare))} kg/ha</b>`;
+}
+ 
+/* Master render */
+function renderAll(){
+  const f=filteredRows();
+  setStatus(`${filters.crop} • ${f.length} rows`);
+  setError('');
+  renderChips();
+  summarize(f);
+  renderBar(f); renderLine(f); renderPie(f); renderScatter(f); renderMap(f); renderBox(f);
+  loadInsights(filters.crop);
+}
+</script>
+</body>
+</html>
